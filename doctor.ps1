@@ -3,7 +3,7 @@
     SimAppPro 2 Doctor - Modular patcher for SimAppPro 2 (WINCTRL / WinWing).
 .DESCRIPTION
     Discovers patch modules in ./patches/*.ps1 and checks, applies, or restores them
-    with automatic SHA-256 backups and safe atomic writes.
+    with automatic SHA-256 backups and safe atomic writes (supports plain files and app.asar).
 #>
 [CmdletBinding()]
 param(
@@ -21,6 +21,8 @@ $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($PatchesDir)) { $PatchesDir = Join-Path $PSScriptRoot 'patches' }
 if ([string]::IsNullOrWhiteSpace($BackupDir)) { $BackupDir = Join-Path $PSScriptRoot 'backup' }
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+. (Join-Path $PSScriptRoot 'lib\Asar.ps1')
 
 function Get-ShortHash {
     param([string]$Path)
@@ -59,12 +61,21 @@ function Get-SimAppProProcesses {
     return @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'SimAppPro' })
 }
 
+function Get-PatchTargetType {
+    param($Mod)
+    if ($Mod.PSObject.Properties['TargetType'] -and $Mod.TargetType) {
+        return $Mod.TargetType
+    }
+    return 'file'
+}
+
 $patches = @(Get-LoadedPatches)
 
 if ($Action -eq 'list') {
     Write-Output "Available patches ($($patches.Count)):"
     foreach ($p in $patches) {
-        Write-Output ("  - {0,-24} | {1} | Upstream fixed: {2}" -f $p.Id, $p.Name, $p.FixedUpstream)
+        $t = Get-PatchTargetType $p
+        Write-Output ("  - {0,-28} | {1,-4} | {2} | Upstream: {3}" -f $p.Id, $t, $p.Name, $p.FixedUpstream)
     }
     exit 0
 }
@@ -77,15 +88,24 @@ if ($Action -in @('apply', 'restore')) {
 }
 
 $exitCode = 0
+$asarCache = @{}           # AsarPath -> Archive
+$asarPending = @{}         # AsarPath -> @{ EntryPath -> [byte[]] }
+$asarAppliedIds = @{}      # AsarPath -> [string[]]
+$restoredTargets = @{}     # TargetPath -> $true
 
 foreach ($p in $patches) {
+    $targetType = Get-PatchTargetType $p
     Write-Output ""
     Write-Output "=== [$($p.Id)] $($p.Name) ==="
     Write-Output "Target: $($p.TargetPath)"
 
-    $patchBackupDir = Join-Path $BackupDir $p.Id
-
     if ($Action -eq 'restore') {
+        $backupSub = if ($targetType -eq 'asar') { 'app.asar' } else { $p.Id }
+        if ($targetType -eq 'asar' -and $restoredTargets.ContainsKey($p.TargetPath)) {
+            Write-Output "Status: already restored app.asar in this run."
+            continue
+        }
+        $patchBackupDir = Join-Path $BackupDir $backupSub
         $fileName = Split-Path $p.TargetPath -Leaf
         $baks = Get-ChildItem -LiteralPath $patchBackupDir -Filter "$fileName.original-*" -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime
@@ -95,6 +115,7 @@ foreach ($p in $patches) {
         }
         $latest = $baks[-1].FullName
         Copy-Item -LiteralPath $latest -Destination $p.TargetPath -Force
+        $restoredTargets[$p.TargetPath] = $true
         Write-DoctorLog "[$($p.Id)] restored from $(Split-Path $latest -Leaf)"
         Write-Output "Status: RESTORED from $latest"
         continue
@@ -106,51 +127,131 @@ foreach ($p in $patches) {
         continue
     }
 
-    $text = [IO.File]::ReadAllText($p.TargetPath, $Utf8NoBom)
     $hash = Get-ShortHash -Path $p.TargetPath
-    $stateInfo = & $p.GetState $text
-    $state = if ($stateInfo -is [hashtable]) { $stateInfo.State } else { $stateInfo }
-    $detail = if ($stateInfo -is [hashtable] -and $stateInfo.Detail) { " ($($stateInfo.Detail))" } else { "" }
 
-    Write-Output "State:  $state$detail | sha256: $hash"
+    if ($targetType -eq 'file') {
+        $text = [IO.File]::ReadAllText($p.TargetPath, $Utf8NoBom)
+        $stateInfo = & $p.GetState $text
+        $state = if ($stateInfo -is [hashtable]) { $stateInfo.State } else { $stateInfo }
+        $detail = if ($stateInfo -is [hashtable] -and $stateInfo.Detail) { " ($($stateInfo.Detail))" } else { "" }
+        Write-Output "State:  $state$detail | sha256: $hash"
 
-    if ($Action -eq 'check') {
-        continue
-    }
+        if ($Action -eq 'check') { continue }
 
-    if ($Action -eq 'apply') {
-        switch ($state) {
-            'patched' {
-                Write-Output "Result: Already patched, nothing to do."
-            }
-            'applicable' {
-                New-Item -ItemType Directory -Force -Path $patchBackupDir | Out-Null
-                $fileName = Split-Path $p.TargetPath -Leaf
-                $bakPath = Join-Path $patchBackupDir "$fileName.original-$hash"
-                if (-not (Test-Path -LiteralPath $bakPath)) {
-                    Copy-Item -LiteralPath $p.TargetPath -Destination $bakPath
+        if ($Action -eq 'apply') {
+            switch ($state) {
+                'patched' { Write-Output "Result: Already patched, nothing to do." }
+                'applicable' {
+                    $patchBackupDir = Join-Path $BackupDir $p.Id
+                    New-Item -ItemType Directory -Force -Path $patchBackupDir | Out-Null
+                    $fileName = Split-Path $p.TargetPath -Leaf
+                    $bakPath = Join-Path $patchBackupDir "$fileName.original-$hash"
+                    if (-not (Test-Path -LiteralPath $bakPath)) {
+                        Copy-Item -LiteralPath $p.TargetPath -Destination $bakPath
+                    }
+                    $patchedText = & $p.Apply $text
+                    if ([string]::IsNullOrEmpty($patchedText) -or $patchedText -eq $text) {
+                        Write-Output "Result: Patch produced no changes, aborted."
+                        $exitCode = 2
+                        continue
+                    }
+                    $tmpPath = "$($p.TargetPath).doctor.tmp"
+                    [IO.File]::WriteAllText($tmpPath, $patchedText, $Utf8NoBom)
+                    Move-Item -LiteralPath $tmpPath -Destination $p.TargetPath -Force
+                    $newHash = Get-ShortHash -Path $p.TargetPath
+                    Write-DoctorLog "[$($p.Id)] applied $hash -> $newHash (backup $(Split-Path $bakPath -Leaf))"
+                    Write-Output "Result: FIXED -> $newHash (backup: $bakPath)"
                 }
-
-                $patchedText = & $p.Apply $text
-                if ([string]::IsNullOrEmpty($patchedText) -or $patchedText -eq $text) {
-                    Write-Output "Result: Patch produced no changes, aborted."
+                default {
+                    Write-Output "Result: Unsupported version / pattern mismatch, NOT patching."
                     $exitCode = 2
-                    continue
                 }
-
-                $tmpPath = "$($p.TargetPath).doctor.tmp"
-                [IO.File]::WriteAllText($tmpPath, $patchedText, $Utf8NoBom)
-                Move-Item -LiteralPath $tmpPath -Destination $p.TargetPath -Force
-
-                $newHash = Get-ShortHash -Path $p.TargetPath
-                Write-DoctorLog "[$($p.Id)] applied $hash -> $newHash (backup $(Split-Path $bakPath -Leaf))"
-                Write-Output "Result: FIXED -> $newHash (backup: $bakPath)"
-            }
-            default {
-                Write-Output "Result: Unsupported version / pattern mismatch, NOT patching."
-                $exitCode = 2
             }
         }
+    }
+    elseif ($targetType -eq 'asar') {
+        if (-not $asarCache.ContainsKey($p.TargetPath)) {
+            $asarCache[$p.TargetPath] = Read-AsarArchive -AsarPath $p.TargetPath
+        }
+        $archive = $asarCache[$p.TargetPath]
+
+        $entryStates = @()
+        $entryTexts = @{}
+        foreach ($entry in $p.AsarEntries) {
+            $eText = Read-AsarEntryText -Archive $archive -EntryPath $entry -Encoding $Utf8NoBom
+            if ($null -eq $eText) {
+                $entryStates += @{ Entry = $entry; State = 'unsupported'; Detail = 'entry missing' }
+                continue
+            }
+            $entryTexts[$entry] = $eText
+            $sInfo = & $p.GetState $eText $entry
+            $s = if ($sInfo -is [hashtable]) { $sInfo.State } else { $sInfo }
+            $d = if ($sInfo -is [hashtable] -and $sInfo.Detail) { $sInfo.Detail } else { '' }
+            $entryStates += @{ Entry = $entry; State = $s; Detail = $d }
+        }
+
+        $overallState = if (($entryStates | Where-Object { $_.State -eq 'unsupported' }).Count -gt 0) {
+            'unsupported'
+        } elseif (($entryStates | Where-Object { $_.State -eq 'applicable' }).Count -gt 0) {
+            'applicable'
+        } else {
+            'patched'
+        }
+
+        $detailSummary = ($entryStates | ForEach-Object { "$(Split-Path $_.Entry -Leaf): $($_.State)" }) -join ', '
+        Write-Output "State:  $overallState ($detailSummary) | asar sha256: $hash"
+
+        if ($Action -eq 'check') { continue }
+
+        if ($Action -eq 'apply') {
+            switch ($overallState) {
+                'patched' { Write-Output "Result: Already patched, nothing to do." }
+                'applicable' {
+                    if (-not $asarPending.ContainsKey($p.TargetPath)) {
+                        $asarPending[$p.TargetPath] = @{}
+                        $asarAppliedIds[$p.TargetPath] = @()
+                    }
+                    foreach ($es in $entryStates) {
+                        if ($es.State -ne 'applicable') { continue }
+                        $orig = $entryTexts[$es.Entry]
+                        $patched = & $p.Apply $orig $es.Entry
+                        if ([string]::IsNullOrEmpty($patched) -or $patched -eq $orig) {
+                            Write-Output "Result: Patch produced no changes for $($es.Entry), aborted."
+                            $exitCode = 2
+                            continue
+                        }
+                        $asarPending[$p.TargetPath][$es.Entry] = $Utf8NoBom.GetBytes($patched)
+                    }
+                    $asarAppliedIds[$p.TargetPath] += $p.Id
+                    Write-Output "Result: Queued for app.asar repack."
+                }
+                default {
+                    Write-Output "Result: Unsupported version / pattern mismatch, NOT patching."
+                    $exitCode = 2
+                }
+            }
+        }
+    }
+}
+
+if ($Action -eq 'apply' -and $asarPending.Count -gt 0) {
+    foreach ($asarPath in $asarPending.Keys) {
+        $repls = $asarPending[$asarPath]
+        if ($repls.Count -eq 0) { continue }
+        $hash = Get-ShortHash -Path $asarPath
+        $asarBackupDir = Join-Path $BackupDir 'app.asar'
+        New-Item -ItemType Directory -Force -Path $asarBackupDir | Out-Null
+        $bakPath = Join-Path $asarBackupDir "app.asar.original-$hash"
+        if (-not (Test-Path -LiteralPath $bakPath)) {
+            Copy-Item -LiteralPath $asarPath -Destination $bakPath
+        }
+        Write-Output ""
+        Write-Output "=== Repacking app.asar ($($repls.Count) entries) ==="
+        Write-AsarWithReplacements -AsarPath $asarPath -Replacements $repls
+        $newHash = Get-ShortHash -Path $asarPath
+        $ids = $asarAppliedIds[$asarPath] -join ', '
+        Write-DoctorLog "[app.asar: $ids] applied $hash -> $newHash (backup $(Split-Path $bakPath -Leaf))"
+        Write-Output "Result: FIXED app.asar -> $newHash (backup: $bakPath)"
     }
 }
 

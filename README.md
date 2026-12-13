@@ -10,7 +10,12 @@ Unofficial, modular patcher for **SimAppPro 2** (WINCTRL / WinWing) to fix known
 
 | ID | Issue | Target | Patch File | Fixed by WINCTRL? |
 | :--- | :--- | :--- | :--- | :--- |
-| `simlogic-cpu-spin` | **High CPU usage in idle**: `WWTEx_simLogic` uses `NanoTimer` (`setImmediate` + `hrtime` busy-wait loop) every 5 ms, saturating one CPU core. Replaced with standard `setTimeout(..., 5)`. | `WWTEx_simLogic\dist\index.js` | [`01-simlogic-cpu-spin.ps1`](patches/01-simlogic-cpu-spin.ps1) | ❌ No (observed in `0.0.446` – `0.0.447`) |
+| `simlogic-cpu-spin` | **High CPU usage in idle**: `WWTEx_simLogic` uses `NanoTimer` (`setImmediate` + `hrtime` busy-wait loop) every 5 ms, saturating one CPU core. Replaced with `setTimeout(..., 5)`. | `WWTEx_simLogic\dist\index.js` | [`01-simlogic-cpu-spin.ps1`](patches/01-simlogic-cpu-spin.ps1) | ❌ No (`0.0.446` – `0.0.447`) |
+| `wwtem-heap-limit` | **Oversized V8 heap per plugin**: `WWTEm` spawns each plugin with `--max-old-space-size=1024` (1 GB). Lowered to `256` MB. | `app.asar` (`WWTEm`) | [`02-wwtem-heap-limit.ps1`](patches/02-wwtem-heap-limit.ps1) | ❌ No (`v37.10.3`) |
+| `wwtem-compact-json-log` | **Pretty-printed JSON logging**: `WWTEm` logger serializes every console object with `JSON.stringify(x, null, 2)`. Switched to compact `JSON.stringify(x)`. | `app.asar` (`WWTEm`) | [`03-wwtem-compact-json-log.ps1`](patches/03-wwtem-compact-json-log.ps1) | ❌ No (`v37.10.3`) |
+| `main-background-throttling` | **No background throttling**: `main.js` sets `backgroundThrottling: false`. Switched to `true` (disable/skip if you use external display windows). | `app.asar` (`dist/app/main.js`) | [`04-main-background-throttling.ps1`](patches/04-main-background-throttling.ps1) | ❌ No (`v37.10.3`) |
+| `wwtpeer-heartbeat-interval` | **Frequent ZeroMQ heartbeats**: `WWTPeer` defaults `heartbeatInterval` to `5s`. Raised to `15s` (auto-scales `serverLossThreshold`). | `app.asar` (`WWTPeer`) | [`05-wwtpeer-heartbeat-interval.ps1`](patches/05-wwtpeer-heartbeat-interval.ps1) | ❌ No (`v37.10.3`) |
+| *(architectural)* | **Multi-process architecture (14–18 processes)**: Each plugin runs in a separate `child_process.fork` Node.js runtime. | `WWTEm` / `version.json` | *Not patchable (requires upstream refactor)* | ❌ No (`v37.10.3`) |
 
 ---
 
