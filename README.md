@@ -27,7 +27,7 @@ SimAppPro2 Doctor is a safe, modular fix utility for **SimAppPro 2** (WINCTRL / 
 
 | Status | ID | What it fixes | Patch | Fixed by WINCTRL? |
 | :--- | :--- | :--- | :--- | :--- |
-| ✅ Patchable | `simlogic-cpu-spin` | **High idle CPU usage**: `WWTEx_simLogic` busy-waits every 5 ms using `NanoTimer`, saturating a CPU core. Replaced with standard `setTimeout`. | [`01-simlogic-cpu-spin.ps1`](patches/01-simlogic-cpu-spin.ps1) | ❌ No (`v0.1.140` – `v0.1.190`) |
+| ✅ Patchable | `simlogic-cpu-spin` | **High idle CPU usage**: `WWTEx_simLogic` busy-waits every 5 ms using `NanoTimer`, saturating a CPU core. Replaced with standard `setTimeout`. | [`01-simlogic-cpu-spin.ps1`](patches/01-simlogic-cpu-spin.ps1) | ❌ No (`v0.1.190`) |
 | ✅ Patchable | `wwtem-heap-limit` | **Oversized memory limit**: lowers per-plugin V8 heap limit from `1024 MB` to `128 MB` so unused memory is reclaimed sooner. | [`02-wwtem-heap-limit.ps1`](patches/02-wwtem-heap-limit.ps1) | ❌ No (`v0.1.190`) |
 | ✅ Patchable | `wwtem-compact-json-log` | **Heavy log formatting**: removes multi-line JSON pretty-printing from console logs to cut CPU and memory spikes. | [`03-wwtem-compact-json-log.ps1`](patches/03-wwtem-compact-json-log.ps1) | ❌ No (`v0.1.190`) |
 | ✅ Patchable | `main-background-throttling` | **No background sleep**: enables Chromium `backgroundThrottling` so hidden/minimized windows slow down timers. | [`04-main-background-throttling.ps1`](patches/04-main-background-throttling.ps1) | ❌ No (`v0.1.190`) |
