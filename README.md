@@ -21,9 +21,6 @@ SimAppPro2 Doctor is a safe, modular fix utility for **SimAppPro 2** (WINCTRL / 
 4. **Start SimAppPro 2**  
    Open SimAppPro 2 normally — you're done!
 
-> 💡 **Using external MFD / display windows?**  
-> If you export SimAppPro 2 display windows to a second monitor, you may want to skip `main-background-throttling` (use option **`3`** to apply patches individually) so background windows keep full refresh rate when not in focus.
-
 ---
 
 ## 📋 Issue & Patch Tracker
