@@ -26,7 +26,16 @@ $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Get-ShortHash {
     param([string]$Path)
-    return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.Substring(0, 16).ToLower()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [IO.File]::OpenRead($Path)
+    try {
+        $bytes = $sha.ComputeHash($fs)
+        return ([BitConverter]::ToString($bytes) -replace '-', '').Substring(0, 16).ToLower()
+    }
+    finally {
+        $fs.Close()
+        $sha.Dispose()
+    }
 }
 
 function Write-DoctorLog {
@@ -213,7 +222,11 @@ foreach ($p in $patches) {
                     }
                     foreach ($es in $entryStates) {
                         if ($es.State -ne 'applicable') { continue }
-                        $orig = $entryTexts[$es.Entry]
+                        $orig = if ($asarPending[$p.TargetPath].ContainsKey($es.Entry)) {
+                            $Utf8NoBom.GetString($asarPending[$p.TargetPath][$es.Entry])
+                        } else {
+                            $entryTexts[$es.Entry]
+                        }
                         $patched = & $p.Apply $orig $es.Entry
                         if ([string]::IsNullOrEmpty($patched) -or $patched -eq $orig) {
                             Write-Output "Result: Patch produced no changes for $($es.Entry), aborted."
