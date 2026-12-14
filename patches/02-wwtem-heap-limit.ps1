@@ -9,7 +9,7 @@ $newArg = 'max-old-space-size=128'
     Id            = 'wwtem-heap-limit'
     Name          = 'WWTEm Plugin Heap Limit (1024MB -> 128MB)'
     Description   = 'Lowers --max-old-space-size from 1024 to 128 for spawned plugin processes in WWTEm.'
-    FixedUpstream = 'No (observed in SimAppPro2 v0.1.190)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.192)'
     TargetType    = 'asar'
     TargetPath    = $asarPath
     AsarEntries   = @(

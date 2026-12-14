@@ -4,7 +4,7 @@
 $mark = '/*cpu-patch*/'
 $pattern = [regex](
     '(?<fn>_0x[0-9a-f]+)=async\(\)=>\{const (?<d>_0x[0-9a-f]+)=_0x[0-9a-f]+;' +
-    'await _0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]\([\w$]+\),' +
+    'await (?:_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]\([\w$]+\)|[\w$]+\([\w$]*\)),' +
     '(?<call>_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]\(\k<fn>,\[\],(?:_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]|\k<d>\(0x[0-9a-f]+\))\));\}'
 )
 
@@ -12,7 +12,7 @@ $pattern = [regex](
     Id            = 'simlogic-cpu-spin'
     Name          = 'SimLogic High CPU Spin Fix'
     Description   = 'Replaces NanoTimer busy-wait loop in WWTEx_simLogic with setTimeout(..., 5) to stop 100% single-core CPU usage.'
-    FixedUpstream = 'No (observed in SimLogic 0.0.446 - 0.0.447)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.192)'
     TargetPath    = Join-Path $env:APPDATA 'SimAppPro2\extension\extensions\WWTEx_simLogic\dist\index.js'
 
     GetState      = {

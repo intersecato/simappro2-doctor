@@ -9,7 +9,7 @@ $pattern = [regex]'(?<lhs>heartbeatInterval=[a-zA-Z_$][\w$]*\.heartbeatInterval\
     Id            = 'wwtpeer-heartbeat-interval'
     Name          = 'WWTPeer Heartbeat Interval (5s -> 15s)'
     Description   = 'Raises default ZeroMQ peer heartbeatInterval from 5s to 15s to cut background IPC probe frequency.'
-    FixedUpstream = 'No (observed in SimAppPro2 v0.1.190)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.192)'
     TargetType    = 'asar'
     TargetPath    = $asarPath
     AsarEntries   = @(
