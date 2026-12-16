@@ -14,10 +14,10 @@ SimAppPro2 Doctor is a safe, modular fix utility for **SimAppPro 2** (WINCTRL / 
 
 1. **Close SimAppPro 2 completely**  
    Right-click the SimAppPro icon in your Windows system tray (near the clock) and click **Exit**.
-2. **Download & Extract**  
-   Download the latest `.zip` from the **Releases** page and extract it anywhere (for example, on your Desktop).
+2. **Download**  
+   Download **`SimAppPro2-Doctor.exe`** directly from the **Releases** page (standalone — no extraction needed), or download the `.zip` if you want to inspect/customize the scripts.
 3. **Run the Doctor**  
-   Double-click **`SimAppPro2-Doctor.exe`** (or **`SimAppPro2 Doctor.cmd`**) and press **`2`** (**Apply all applicable patches**).
+   Double-click **`SimAppPro2-Doctor.exe`** and press **`2`** (**Apply all applicable patches**).
 4. **Start SimAppPro 2**  
    Open SimAppPro 2 normally — you're done!
 
