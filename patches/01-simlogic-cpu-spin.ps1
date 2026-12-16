@@ -2,17 +2,18 @@
 # Replaces NanoTimer busy-waiting (setImmediate loop) in WWTEx_simLogic with standard setTimeout(..., 5).
 
 $mark = '/*cpu-patch*/'
+$prop = "(?:_0x[0-9a-f]+\(0x[0-9a-f]+\)|'[^']+')"
 $pattern = [regex](
-    '(?<fn>_0x[0-9a-f]+)=async\(\)=>\{const (?<d>_0x[0-9a-f]+)=_0x[0-9a-f]+;' +
-    'await (?:_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]\([\w$]+\)|[\w$]+\([\w$]*\)),' +
-    '(?<call>_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]\(\k<fn>,\[\],(?:_0x[0-9a-f]+\[\k<d>\(0x[0-9a-f]+\)\]|\k<d>\(0x[0-9a-f]+\))\));\}'
+    '(?<fn>_0x[0-9a-f]+)=async\(\)=>\{(?:const _0x[0-9a-f]+=_0x[0-9a-f]+;)?' +
+    "await (?:_0x[0-9a-f]+\[$prop\]\([\w`$]+\)|[\w`$]+\([\w`$]*\))," +
+    "(?<call>_0x[0-9a-f]+\[$prop\]\(\k<fn>,\[\],(?:_0x[0-9a-f]+\[$prop\]|$prop)\));\}"
 )
 
 [pscustomobject]@{
     Id            = 'simlogic-cpu-spin'
     Name          = 'SimLogic High CPU Spin Fix'
     Description   = 'Replaces NanoTimer busy-wait loop in WWTEx_simLogic with setTimeout(..., 5) to stop 100% single-core CPU usage.'
-    FixedUpstream = 'No (observed in SimAppPro2 v0.1.192)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.210)'
     TargetPath    = Join-Path $env:APPDATA 'SimAppPro2\extension\extensions\WWTEx_simLogic\dist\index.js'
 
     GetState      = {

@@ -9,7 +9,7 @@ $pattern = [regex]"import\s*\*\s*as\s+(?<fs>[a-zA-Z_`$][\w`$]*)\s+from\s*['""](?
     Id            = 'devicesetting-steam-userdata-scope'
     Name          = 'DeviceSetting Steam Userdata Scope'
     Description   = 'Restricts Steam\userdata traversal in WWTEx_deviceSetting to MSFS AppIDs (1250410, 2537590) so unrelated game folders are skipped.'
-    FixedUpstream = 'No (observed in SimAppPro2 v1.0.54)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.210)'
     TargetPath    = Join-Path $env:APPDATA 'SimAppPro2\extension\extensions\WWTEx_deviceSetting\dist\index.js'
 
     GetState      = {
