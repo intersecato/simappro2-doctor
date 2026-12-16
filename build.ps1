@@ -25,9 +25,35 @@ if (-not (Test-Path -LiteralPath $src)) {
     throw "Source file not found: $src"
 }
 
-& $csc /nologo /optimize+ /target:exe /out:$Output $src
+$cscArgs = @(
+    '/nologo',
+    '/optimize+',
+    '/target:exe',
+    "/out:$Output"
+)
+
+# Embed doctor.ps1, lib/*.ps1, and patches/*.ps1 so the exe can run standalone
+$embedFiles = @(
+    @{ Path = (Join-Path $PSScriptRoot 'doctor.ps1'); Name = 'embedded/doctor.ps1' },
+    @{ Path = (Join-Path $PSScriptRoot 'lib\Asar.ps1'); Name = 'embedded/lib/Asar.ps1' }
+)
+$patchFiles = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'patches') -Filter '*.ps1' | Sort-Object Name
+foreach ($pf in $patchFiles) {
+    $embedFiles += @{ Path = $pf.FullName; Name = "embedded/patches/$($pf.Name)" }
+}
+
+foreach ($ef in $embedFiles) {
+    if (-not (Test-Path -LiteralPath $ef.Path)) {
+        throw "Required embedded file not found: $($ef.Path)"
+    }
+    $cscArgs += "/resource:$($ef.Path),$($ef.Name)"
+}
+
+$cscArgs += $src
+
+& $csc @cscArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Build failed with exit code $LASTEXITCODE"
 }
 
-Write-Output "Built: $Output"
+Write-Output "Built: $Output (embedded $($embedFiles.Count) files)"
