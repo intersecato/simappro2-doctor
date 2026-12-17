@@ -13,7 +13,7 @@ $pattern = [regex](
     Id            = 'simlogic-cpu-spin'
     Name          = 'SimLogic High CPU Spin Fix'
     Description   = 'Replaces NanoTimer busy-wait loop in WWTEx_simLogic with setTimeout(..., 5) to stop 100% single-core CPU usage.'
-    FixedUpstream = 'No (observed in SimAppPro2 v0.1.210)'
+    FixedUpstream = 'No (observed in SimAppPro2 v0.1.220)'
     TargetPath    = Join-Path $env:APPDATA 'SimAppPro2\extension\extensions\WWTEx_simLogic\dist\index.js'
 
     GetState      = {
